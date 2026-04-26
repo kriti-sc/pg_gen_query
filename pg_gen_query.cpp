@@ -19,6 +19,7 @@ extern "C" {
 // Required PostgreSQL macros
 PG_MODULE_MAGIC;
 PG_FUNCTION_INFO_V1(pg_gen_query);
+PG_FUNCTION_INFO_V1(pg_gen_query_refresh);
 
 static char *GlobalTableInfoString = NULL;
 
@@ -34,6 +35,24 @@ _PG_init(void)
         GlobalTableInfoString = pstrdup(data.c_str());
         MemoryContextSwitchTo(old);
     }
+}
+
+Datum pg_gen_query_refresh(PG_FUNCTION_ARGS)
+{
+    std::string data = collect_tables_and_columns();
+
+    MemoryContext old = MemoryContextSwitchTo(TopMemoryContext);
+    if (GlobalTableInfoString != NULL)
+        pfree(GlobalTableInfoString);
+    GlobalTableInfoString = pstrdup(data.c_str());
+    MemoryContextSwitchTo(old);
+
+    const char *msg = "schema cache refreshed";
+    text *result = (text *)palloc(strlen(msg) + VARHDRSZ);
+    SET_VARSIZE(result, strlen(msg) + VARHDRSZ);
+    memcpy(VARDATA(result), msg, strlen(msg));
+
+    PG_RETURN_TEXT_P(result);
 }
 
 Datum pg_gen_query(PG_FUNCTION_ARGS)
